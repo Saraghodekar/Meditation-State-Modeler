@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meditation State Modeler</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f14;
+      color: #e2e0d8;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 780px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 2.5rem; }
+    header h1 { font-size: 1.6rem; font-weight: 500; color: #f0ede6; letter-spacing: -0.02em; }
+    header p  { font-size: 0.875rem; color: #7a7870; margin-top: 0.4rem; }
+
+    .card {
+      background: #181820;
+      border: 1px solid #2a2a35;
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #7a7870;
+      margin-bottom: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      background: #0f0f14;
+      border: 1px solid #2a2a35;
+      border-radius: 8px;
+      color: #e2e0d8;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      padding: 0.85rem 1rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: #6c63b0; }
+    textarea::placeholder { color: #454540; }
+
+    .row { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.85rem; }
+
+    input[type="number"] {
+      width: 110px;
+      background: #0f0f14;
+      border: 1px solid #2a2a35;
+      border-radius: 8px;
+      color: #e2e0d8;
+      font-size: 0.9rem;
+      padding: 0.6rem 0.85rem;
+      outline: none;
+    }
+    input[type="number"]:focus { border-color: #6c63b0; }
+
+    button {
+      background: #6c63b0;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.4rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover  { background: #7b72bf; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .hint { font-size: 0.8rem; color: #454540; margin-left: auto; }
+
+    /* Results */
+    #results { display: none; }
+
+    .summary-text {
+      font-size: 0.95rem;
+      line-height: 1.7;
+      color: #c8c5bc;
+      margin-bottom: 1.25rem;
+    }
+
+    .avg-score {
+      font-size: 2.4rem;
+      font-weight: 500;
+      color: #a89ee0;
+      text-align: center;
+      margin-bottom: 0.2rem;
+    }
+    .avg-label { text-align: center; font-size: 0.8rem; color: #7a7870; margin-bottom: 1.25rem; }
+
+    .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+
+    .metric-card {
+      background: #0f0f14;
+      border: 1px solid #2a2a35;
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .metric-name {
+      font-size: 0.78rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #7a7870;
+      margin-bottom: 0.4rem;
+    }
+    .metric-score-row { display: flex; align-items: baseline; gap: 0.4rem; margin-bottom: 0.5rem; }
+    .metric-score { font-size: 1.7rem; font-weight: 500; color: #a89ee0; }
+    .metric-max   { font-size: 0.8rem; color: #454540; }
+
+    .bar-track {
+      height: 4px;
+      background: #2a2a35;
+      border-radius: 2px;
+      margin-bottom: 0.65rem;
+    }
+    .bar-fill {
+      height: 4px;
+      border-radius: 2px;
+      background: #6c63b0;
+      transition: width 0.6s ease;
+    }
+
+    .metric-rationale { font-size: 0.8rem; line-height: 1.5; color: #7a7870; }
+
+    /* Trends chart */
+    #trends-section { display: none; }
+    .chart-wrap { position: relative; height: 240px; }
+
+    /* Loading state */
+    .loading-text {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #7a7870;
+      padding: 1.5rem 0;
+      display: none;
+    }
+
+    /* Error */
+    .error-text {
+      font-size: 0.85rem;
+      color: #c06060;
+      margin-top: 0.6rem;
+      display: none;
+    }
+
+    @media (max-width: 500px) {
+      .metrics-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Meditation State Modeler</h1>
+    <p>Write freely after your session. The model will score your cognitive state.</p>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-title">Post-session free-write</div>
+    <textarea id="journal" placeholder="Write whatever comes to mind after your session — sensations, thoughts, what you noticed, how it felt. No structure needed."></textarea>
+    <div class="row">
+      <input type="number" id="duration" placeholder="Duration (min)" min="1" max="240" />
+      <button id="submit-btn" onclick="analyze()">Analyze session</button>
+      <span class="hint" id="session-count-hint"></span>
+    </div>
+    <div class="error-text" id="error-msg"></div>
+  </div>
+
+  <div class="loading-text" id="loading">Analyzing your session...</div>
+
+  <!-- Results card -->
+  <div class="card" id="results">
+    <div class="card-title">Session results</div>
+    <div class="avg-score" id="avg-score">—</div>
+    <div class="avg-label">average score / 10</div>
+    <div class="summary-text" id="summary"></div>
+    <div class="metrics-grid" id="metrics-grid"></div>
+  </div>
+
+  <!-- Trends card -->
+  <div class="card" id="trends-section">
+    <div class="card-title">Your trends over time</div>
+    <div class="chart-wrap">
+      <canvas id="trend-chart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const METRIC_LABELS = {
+    dmn_suppression:       "DMN suppression",
+    attentional_stability: "Attentional stability",
+    interoceptive_awareness: "Interoceptive awareness",
+    equanimity:            "Equanimity",
+  };
+
+  let trendChart = null;
+
+  async function analyze() {
+    const journal = document.getElementById("journal").value.trim();
+    if (!journal) return;
+
+    const duration = document.getElementById("duration").value || null;
+    const btn = document.getElementById("submit-btn");
+    const loading = document.getElementById("loading");
+    const errorMsg = document.getElementById("error-msg");
+
+    btn.disabled = true;
+    loading.style.display = "block";
+    errorMsg.style.display = "none";
+    document.getElementById("results").style.display = "none";
+
+    try {
+      const res = await fetch("/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ journal_text: journal, duration_minutes: duration ? parseInt(duration) : null }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Something went wrong.");
+      }
+
+      const data = await res.json();
+      renderResults(data);
+      await loadTrends();
+
+    } catch (err) {
+      errorMsg.textContent = err.message;
+      errorMsg.style.display = "block";
+    } finally {
+      btn.disabled = false;
+      loading.style.display = "none";
+    }
+  }
+
+  function renderResults(data) {
+    document.getElementById("avg-score").textContent = data.average_score.toFixed(1);
+    document.getElementById("summary").textContent = data.overall_summary;
+
+    const grid = document.getElementById("metrics-grid");
+    grid.innerHTML = "";
+
+    for (const [key, val] of Object.entries(data.scores)) {
+      const pct = (val.score / 10) * 100;
+      const label = METRIC_LABELS[key] || key;
+      grid.innerHTML += `
+        <div class="metric-card">
+          <div class="metric-name">${label}</div>
+          <div class="metric-score-row">
+            <span class="metric-score">${val.score}</span>
+            <span class="metric-max">/ 10</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <div class="metric-rationale">${val.rationale}</div>
+        </div>`;
+    }
+
+    document.getElementById("results").style.display = "block";
+  }
+
+  async function loadTrends() {
+    try {
+      const res = await fetch("/trends");
+      const data = await res.json();
+
+      if (data.message) return; // not enough sessions yet
+
+      const section = document.getElementById("trends-section");
+      section.style.display = "block";
+
+      const colors = {
+        dmn_suppression:         "#a89ee0",
+        attentional_stability:   "#7ec8a4",
+        interoceptive_awareness: "#e09e7a",
+        equanimity:              "#7ab8e0",
+        average:                 "#ffffff",
+      };
+
+      const datasets = Object.keys(METRIC_LABELS).map(key => ({
+        label: METRIC_LABELS[key],
+        data: data[key],
+        borderColor: colors[key],
+        backgroundColor: "transparent",
+        tension: 0.4,
+        pointRadius: 4,
+        borderWidth: 1.5,
+      }));
+
+      datasets.push({
+        label: "Average",
+        data: data.average,
+        borderColor: colors.average,
+        backgroundColor: "transparent",
+        tension: 0.4,
+        pointRadius: 4,
+        borderWidth: 2,
+        borderDash: [4, 4],
+      });
+
+      if (trendChart) trendChart.destroy();
+
+      trendChart = new Chart(document.getElementById("trend-chart"), {
+        type: "line",
+        data: { labels: data.timestamps, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: "#7a7870", font: { size: 11 }, boxWidth: 12 }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#7a7870", font: { size: 10 } },
+              grid:  { color: "#2a2a35" },
+            },
+            y: {
+              min: 0, max: 10,
+              ticks: { color: "#7a7870", font: { size: 10 }, stepSize: 2 },
+              grid:  { color: "#2a2a35" },
+            },
+          },
+        },
+      });
+
+      // update session count hint
+      updateSessionHint(data.timestamps.length);
+
+    } catch (e) {
+      console.warn("Could not load trends:", e);
+    }
+  }
+
+  function updateSessionHint(count) {
+    const hint = document.getElementById("session-count-hint");
+    hint.textContent = count === 1 ? "1 session logged" : `${count} sessions logged`;
+  }
+
+  // Load trends on page open if sessions exist
+  window.addEventListener("load", loadTrends);
+</script>
+</body>
+</html>
